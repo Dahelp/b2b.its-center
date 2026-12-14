@@ -256,9 +256,11 @@
                 </button>
             </div>
         </form>
+        <div id="resetPasswordFooter">
         <div class="ant-divider ant-divider-horizontal"></div>
         <div style="text-align: center;">
             <a href="/">Вернуться ко входу</a>
+        </div>
         </div>
     `;
 
@@ -351,6 +353,7 @@ async function submitNewPassword() {
     if (!response.ok || data.success !== true) throw new Error(data.error || `Не удалось сохранить пароль (HTTP ${response.status}).`);
     try { sessionStorage.removeItem('reset_token'); } catch (e) {}
     window.resetToken = null;
+    document.getElementById('resetPasswordFooter').hidden = true;
     document.getElementById('resetPasswordForm').innerHTML = '<p role="status" style="color:#167044">Пароль успешно изменён. Теперь войдите с новым паролем.</p><a class="ant-btn ant-btn-primary" href="/">Перейти ко входу</a>';
     } catch (error) {
         message.textContent = error.name === 'AbortError' ? 'Сервер не ответил вовремя. Попробуйте войти с новым паролем; если не получится — повторите восстановление.' : error.message;
