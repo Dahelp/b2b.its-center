@@ -217,7 +217,7 @@
 <?php endif; ?>
 <style>
     #resetPasswordForm .ant-input-affix-wrapper { position: relative; }
-    .reset-eye { position: absolute; right: 4px; top: 50%; transform: translateY(-50%); display: flex; align-items: center; justify-content: center; width: 32px; height: 32px; border: 0; background: transparent; color: #64748b; cursor: pointer; }
+    #resetPasswordForm .reset-eye { position: absolute; z-index: 3; right: 4px; top: 50%; transform: translateY(-50%); display: flex; align-items: center; justify-content: center; width: 32px; height: 30px; padding: 0; border: 0; background: #fff; color: #64748b; cursor: pointer; }
     .reset-eye:focus-visible { outline: 2px solid #4078c0; outline-offset: -2px; }
 </style>
 <script>
