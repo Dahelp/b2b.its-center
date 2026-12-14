@@ -2,6 +2,8 @@
 
 use ishop\Router;
 
+// Явное имя действия необходимо и для проверки публичного доступа в AppController.
+Router::add('^user/recover-pass$', ['controller' => 'User', 'action' => 'recoverPass']);
 Router::add('^product/modal$', ['controller' => 'Product', 'action' => 'modal']);
 Router::add('^podbor/filter-search$', ['controller' => 'Podbor', 'action' => 'filterSearch']);
 Router::add('^podbor/(?P<alias>[a-z0-9-]+)/?$', ['controller' => 'Podbor', 'action' => 'index']);
