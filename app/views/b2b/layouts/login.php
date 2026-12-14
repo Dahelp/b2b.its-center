@@ -106,7 +106,8 @@
 									<div class="ant-row Login__form-row">
 										<span class="ant-input-affix-wrapper">
 											<span class="ant-input-prefix"><i class="anticon anticon-lock"></i></span>
-											<input placeholder="Пароль" type="password" name="password" class="ant-input" id="loginPassword">
+											<input placeholder="Пароль" type="password" name="password" class="ant-input" id="loginPassword" autocomplete="current-password" style="padding-right:40px">
+                                            <button type="button" class="reset-eye" id="loginPasswordEye" aria-label="Показать пароль" aria-pressed="false"></button>
 										</span>
 									</div>
 									<div class="ant-row Login__form-row">
@@ -216,11 +217,23 @@
     </script>
 <?php endif; ?>
 <style>
-    #resetPasswordForm .ant-input-affix-wrapper { position: relative; }
-    #resetPasswordForm .reset-eye { position: absolute; z-index: 3; right: 4px; top: 50%; transform: translateY(-50%); display: flex; align-items: center; justify-content: center; width: 32px; height: 30px; padding: 0; border: 0; background: #fff; color: #64748b; cursor: pointer; }
+    #loginForm .ant-input-affix-wrapper { position: relative; }
+    #loginForm .reset-eye { position: absolute; z-index: 3; right: 4px; top: 50%; transform: translateY(-50%); display: flex; align-items: center; justify-content: center; width: 32px; height: 30px; padding: 0; border: 0; background: #fff; color: #64748b; cursor: pointer; }
     .reset-eye:focus-visible { outline: 2px solid #4078c0; outline-offset: -2px; }
 </style>
 <script>
+    document.addEventListener('DOMContentLoaded', function () {
+        const button = document.getElementById('loginPasswordEye');
+        if (!button) return;
+        button.innerHTML = resetEyeIcon();
+        button.addEventListener('click', function () {
+            const input = document.getElementById('loginPassword');
+            const reveal = input.type === 'password';
+            input.type = reveal ? 'text' : 'password';
+            button.setAttribute('aria-pressed', String(reveal));
+            button.setAttribute('aria-label', reveal ? 'Скрыть пароль' : 'Показать пароль');
+        });
+    });
 	function showResetPasswordForm() {
     const loginForm = document.getElementById("loginForm");
     if (!loginForm) return; 
