@@ -1463,7 +1463,7 @@ if ($request === 1) {
 			$tokenHash = hash('sha256', $token);
 			\R::exec("INSERT INTO `recover`(`hash`, `expire`, `email`) VALUES (?, ?, ?)", [$tokenHash, $expire, $email]);
 
-			$reset_link = "https://b2b.its-center.ru/?token=" . $token;
+			$reset_link = rtrim(SITE, '/') . "/?token=" . $token;
 
 			// Отправка письма через единый SMTP-сервис
 			try {
@@ -1505,6 +1505,10 @@ if ($request === 1) {
 		if (!empty($_POST['password']) && !empty($_POST['token'])) {
 			$token = trim((string)$_POST['token']);
 			$password = (string)$_POST['password'];
+			if (isset($_POST['password_confirm']) && $password !== $_POST['password_confirm']) {
+				echo json_encode(['success' => false, 'error' => 'Пароли не совпадают'], JSON_UNESCAPED_UNICODE);
+				exit;
+			}
 			if (!preg_match('/^[a-f0-9]{100}$/', $token)) {
 				echo json_encode(["success" => false, "error" => "Неверная или устаревшая ссылка"], JSON_UNESCAPED_UNICODE);
 				exit;
@@ -1523,15 +1527,31 @@ if ($request === 1) {
 				echo json_encode(["success" => false, "error" => $error], JSON_UNESCAPED_UNICODE);
 				exit;
 			}
-			$claimed = \R::exec('DELETE FROM recover WHERE id = ? AND expire > ?', [(int)$record->id, time()]);
-			if ($claimed !== 1) {
-				echo json_encode(["success" => false, "error" => "Неверная или устаревшая ссылка"], JSON_UNESCAPED_UNICODE);
+			// Погашение ссылки и сохранение пароля должны завершиться вместе.
+			\R::begin();
+			try {
+				$claimed = \R::exec('DELETE FROM recover WHERE id = ? AND expire > ?', [(int)$record->id, time()]);
+				if ($claimed !== 1) {
+					\R::rollback();
+					echo json_encode(["success" => false, "error" => "Неверная или устаревшая ссылка"], JSON_UNESCAPED_UNICODE);
+					exit;
+				}
+
+				// Хешируем новый пароль
+				$hashed_password = password_hash($password, PASSWORD_DEFAULT);
+				$updated = \R::exec("UPDATE user SET password = ? WHERE email = ? AND (role = 'b2buser' OR role = 'admin')", [$hashed_password, $record->email]);
+				if ($updated !== 1) {
+					throw new \RuntimeException('Password recovery account is missing, duplicated or has no B2B access');
+				}
+				\R::exec('DELETE FROM recover WHERE email = ?', [$record->email]);
+				\R::commit();
+			} catch (\Throwable $e) {
+				\R::rollback();
+				error_log('Password recovery save failed: ' . get_class($e));
+				http_response_code(500);
+				echo json_encode(["success" => false, "error" => "Не удалось сохранить пароль. Повторите попытку или обратитесь к менеджеру."], JSON_UNESCAPED_UNICODE);
 				exit;
 			}
-
-			// Хешируем новый пароль
-			$hashed_password = password_hash($password, PASSWORD_DEFAULT);
-			\R::exec("UPDATE user SET password = ? WHERE email = ?", [$hashed_password, $record->email]);
 
 			echo json_encode(["success" => true], JSON_UNESCAPED_UNICODE);
 			exit;

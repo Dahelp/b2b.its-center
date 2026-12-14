@@ -208,25 +208,48 @@
 <?php if (!empty($_GET['token'])): ?>
     <script>
         document.addEventListener("DOMContentLoaded", function() {
-            sessionStorage.setItem("reset_token", "<?php echo htmlspecialchars($_GET['token'], ENT_QUOTES, 'UTF-8'); ?>");
+            window.resetToken = <?= json_encode((string)$_GET['token'], JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?>;
+            try { sessionStorage.setItem("reset_token", window.resetToken); } catch (e) { /* Ссылка работает и без хранилища браузера. */ }
             window.history.replaceState({}, document.title, window.location.pathname);
             showResetPasswordForm();
         });
     </script>
 <?php endif; ?>
+<style>
+    #resetPasswordForm .ant-input-affix-wrapper { position: relative; }
+    .reset-eye { position: absolute; right: 4px; top: 50%; transform: translateY(-50%); display: flex; align-items: center; justify-content: center; width: 32px; height: 32px; border: 0; background: transparent; color: #64748b; cursor: pointer; }
+    .reset-eye:focus-visible { outline: 2px solid #4078c0; outline-offset: -2px; }
+</style>
 <script>
 	function showResetPasswordForm() {
     const loginForm = document.getElementById("loginForm");
     if (!loginForm) return; 
 
     loginForm.innerHTML = `
-        <form id="resetPasswordForm">
+        <form id="resetPasswordForm" novalidate>
+            <h2 style="font-size:20px;margin:0 0 16px">Новый пароль</h2>
             <div class="ant-row Login__form-row">
                 <span class="ant-input-affix-wrapper">
                     <span class="ant-input-prefix"><i class="anticon anticon-lock"></i></span>
-                    <input placeholder="Новый пароль" type="password" name="password" class="ant-input" id="resetPassword" autocomplete="new-password">
+                    <input aria-label="Новый пароль" aria-describedby="passwordRequirements" placeholder="Новый пароль" type="password" name="password" class="ant-input" id="resetPassword" autocomplete="new-password" style="padding-right:40px">
+                    <button type="button" class="reset-eye" data-target="resetPassword" aria-label="Показать новый пароль" aria-pressed="false">${resetEyeIcon()}</button>
                 </span>
             </div>
+            <ul id="passwordRequirements" style="padding-left:20px;font-size:13px;margin:0 0 16px;line-height:1.6">
+                <li data-rule="length">От 8 символов (не более 72 байт)</li>
+                <li data-rule="upper">Заглавная латинская буква A–Z</li>
+                <li data-rule="lower">Строчная латинская буква a–z</li>
+                <li data-rule="digit">Цифра 0–9</li>
+                <li data-rule="special">Спецсимвол, например ! @ # $ % &amp; *</li>
+            </ul>
+            <div class="ant-row Login__form-row">
+                <span class="ant-input-affix-wrapper">
+                    <input aria-label="Повторите пароль" placeholder="Повторите пароль" type="password" class="ant-input" id="resetPasswordConfirm" autocomplete="new-password" style="padding-right:40px">
+                    <button type="button" class="reset-eye" data-target="resetPasswordConfirm" aria-label="Показать повтор пароля" aria-pressed="false">${resetEyeIcon()}</button>
+                </span>
+            </div>
+            <p id="resetPasswordMatch" aria-live="polite" style="font-size:13px"></p>
+            <p id="resetPasswordMessage" role="status" aria-live="polite" style="color:#b42318;white-space:normal"></p>
             <div class="ant-row Login__form-row">
                 <button disabled type="submit" class="ant-btn Login__form-button ant-btn-primary" id="resetPasswordButton">
                     <span>Сохранить пароль</span>
@@ -235,12 +258,20 @@
         </form>
         <div class="ant-divider ant-divider-horizontal"></div>
         <div style="text-align: center;">
-            <a href="#" onclick="showLoginForm(); return false;">Вернуться ко входу</a>
+            <a href="/">Вернуться ко входу</a>
         </div>
     `;
 
     // Добавляем обработчик ввода для активации кнопки
     document.getElementById("resetPassword").addEventListener("input", checkResetPasswordInput);
+    document.getElementById("resetPasswordConfirm").addEventListener("input", checkResetPasswordInput);
+    document.querySelectorAll('.reset-eye').forEach(button => button.addEventListener('click', () => {
+        const input = document.getElementById(button.dataset.target);
+        const reveal = input.type === 'password';
+        input.type = reveal ? 'text' : 'password';
+        button.setAttribute('aria-pressed', String(reveal));
+        button.setAttribute('aria-label', reveal ? 'Скрыть пароль' : 'Показать пароль');
+    }));
     
     // Добавляем обработчик отправки формы
     document.getElementById("resetPasswordForm").addEventListener("submit", function(e) {
@@ -250,42 +281,85 @@
 }
 
 // Функция активации кнопки при вводе пароля
+function resetEyeIcon() {
+    return '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></svg>';
+}
+function resetPasswordRules(password) {
+    return {
+        length: Array.from(password).length >= 8 && new TextEncoder().encode(password).length <= 72,
+        upper: /[A-Z]/.test(password), lower: /[a-z]/.test(password),
+        digit: /[0-9]/.test(password), special: /[!@#$%^&*(),.?":{}|<>]/.test(password)
+    };
+}
 function checkResetPasswordInput() {
     const resetPassword = document.getElementById("resetPassword").value;
     const resetPasswordButton = document.getElementById("resetPasswordButton");
 
-    if (resetPassword.trim() !== "") {
-        resetPasswordButton.removeAttribute("disabled");
-    } else {
-        resetPasswordButton.setAttribute("disabled", "disabled");
-    }
+    const confirm = document.getElementById('resetPasswordConfirm');
+    const rules = resetPasswordRules(resetPassword);
+    Object.entries(rules).forEach(([rule, valid]) => {
+        const item = document.querySelector(`[data-rule="${rule}"]`);
+        item.style.color = valid ? '#167044' : '#666';
+        item.style.listStyleType = valid ? '"✓  "' : 'disc';
+    });
+    const match = confirm.value === resetPassword;
+    const feedback = document.getElementById('resetPasswordMatch');
+    feedback.textContent = confirm.value ? (match ? 'Пароли совпадают' : 'Пароли не совпадают') : '';
+    feedback.style.color = match ? '#167044' : '#b42318';
+    confirm.setAttribute('aria-invalid', String(Boolean(confirm.value) && !match));
+    resetPasswordButton.disabled = resetPasswordButton.dataset.busy === 'true' || !Object.values(rules).every(Boolean) || !confirm.value || !match;
 }
 
-function submitNewPassword() {
+async function submitNewPassword() {
     const password = document.getElementById("resetPassword").value;
-    const token = sessionStorage.getItem("reset_token");
+    let token = window.resetToken;
+    try { token = token || sessionStorage.getItem('reset_token'); } catch (e) {}
+    const button = document.getElementById('resetPasswordButton');
+    const message = document.getElementById('resetPasswordMessage');
+    if (button.dataset.busy === 'true') return;
+    message.textContent = '';
 
     if (!password.trim()) {
-        alert("Введите пароль!");
+        message.textContent = 'Введите пароль!';
         return;
     }
 
-    fetch("/user/recover-pass", {
+    if (!Object.values(resetPasswordRules(password)).every(Boolean) || password !== document.getElementById('resetPasswordConfirm').value) {
+        message.textContent = 'Выполните требования к паролю и повторите его без изменений.';
+        return;
+    }
+    if (!token || !/^[a-f0-9]{100}$/.test(token)) {
+        message.textContent = 'Ссылка восстановления отсутствует. Откройте ссылку из письма или запросите новую.';
+        return;
+    }
+    button.dataset.busy = 'true';
+    button.disabled = true;
+    button.querySelector('span').textContent = 'Сохраняем…';
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 20000);
+    try {
+    const response = await fetch('/user/recover-pass', {
         method: "POST",
-        headers: { "Content-Type": "application/x-www-form-urlencoded" },
-        body: `password=${encodeURIComponent(password)}&token=${encodeURIComponent(token)}`
-    })
-    .then(response => response.json())
-    .then(data => {
-        if (data.success) {
-            alert("Пароль успешно изменён!");
-            sessionStorage.removeItem("reset_token"); // Удаляем токен
-            window.location.href = "/"; // Перенаправляем на главную для авторизации
-        } else {
-            alert(data.error);
-        }
-    })
-    .catch(error => console.error("Ошибка:", error));
+        signal: controller.signal,
+        headers: { "Content-Type": "application/x-www-form-urlencoded", "Accept": "application/json" },
+        body: new URLSearchParams({password, password_confirm: document.getElementById('resetPasswordConfirm').value, token}).toString()
+    });
+    let data;
+    try { data = await response.json(); } catch (e) {
+        throw new Error(`Сервер вернул некорректный ответ (HTTP ${response.status}). Попробуйте войти с новым паролем; если не получится — повторите восстановление.`);
+    }
+    if (!response.ok || data.success !== true) throw new Error(data.error || `Не удалось сохранить пароль (HTTP ${response.status}).`);
+    try { sessionStorage.removeItem('reset_token'); } catch (e) {}
+    window.resetToken = null;
+    document.getElementById('resetPasswordForm').innerHTML = '<p role="status" style="color:#167044">Пароль успешно изменён. Теперь войдите с новым паролем.</p><a class="ant-btn ant-btn-primary" href="/">Перейти ко входу</a>';
+    } catch (error) {
+        message.textContent = error.name === 'AbortError' ? 'Сервер не ответил вовремя. Попробуйте войти с новым паролем; если не получится — повторите восстановление.' : error.message;
+    } finally {
+        clearTimeout(timeout);
+        button.dataset.busy = 'false';
+        button.querySelector('span').textContent = 'Сохранить пароль';
+        if (document.getElementById('resetPasswordConfirm')) checkResetPasswordInput();
+    }
 }
 
 </script>

@@ -40,8 +40,16 @@ class User extends AppModel {
     }
 	// Валидация пароля для входа
 	public function validatePassword($password) {
-		if (strlen($password) < 8) {
+		if (mb_strlen($password, 'UTF-8') < 8) {
 			$_SESSION['error'] = 'Пароль должен быть не менее 8 символов.';
+			return false;
+		}
+		if (strlen($password) > 72) {
+			$_SESSION['error'] = 'Пароль должен занимать не более 72 байт (кириллическая буква занимает 2 байта).';
+			return false;
+		}
+		if (!preg_match('/[a-z]/', $password)) {
+			$_SESSION['error'] = 'Пароль должен содержать хотя бы одну строчную латинскую букву.';
 			return false;
 		}
 		if (!preg_match('/[A-Z]/', $password)) {
@@ -61,7 +69,8 @@ class User extends AppModel {
 	
     public function login($isAdmin = false) {
 		$email = !empty(trim($_POST['email'])) ? strtolower(trim($_POST['email'])) : null;
-		$password = !empty(trim($_POST['password'])) ? trim($_POST['password']) : null;
+		// Пароль проверяется в точности так, как он был сохранён.
+		$password = isset($_POST['password']) && is_string($_POST['password']) ? $_POST['password'] : null;
 
 		if (!$email || !$password) {
 			$_SESSION['error'] = 'Email и пароль обязательны';
